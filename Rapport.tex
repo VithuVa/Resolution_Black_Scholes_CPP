@@ -1,0 +1,731 @@
+\documentclass[a4paper,12pt]{article}
+
+% Packages nécessaires
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{indentfirst} % Pour faire l'indentation
+\usepackage[colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue]{hyperref}
+\usepackage{titlesec}
+\usepackage{pdflscape} % Pour mettre les pages en paysage
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{amsmath, amssymb} % Pour les polices mathématiques avancées
+\usepackage{subcaption} % Pour utiliser des sous-figures
+\renewcommand{\contentsname}{Table des Matières} % Changer le titre du sommaire
+\lstset{language=C,basicstyle=\ttfamily,numbers=none,xrightmargin=0.7cm,breakindent=0pt, breaklines=true,xleftmargin=0.7cm,stringstyle=\color{red},keywordstyle=\color{blue}\bfseries,backgroundcolor=\color{lightgray!50},frame=shadowbox}
+
+
+% Style des sections
+\titleformat{\section}{\normalfont\Large\bfseries}{}{0em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{}{0em}{}
+
+\begin{document}
+
+% Génération de la page de titre
+\newpage
+
+\vspace*{\stretch{0.6}}
+\begin{center}
+	\large{RAPPORT DE PROJET DE PROGRAMMATION AVANCÉE}
+	\vspace{3em}
+	\hrule
+	\vspace{1em}
+	\huge \textit{Résolution de l'équation de Black-Scholes et implémentation informatique en }\textit{C++}\\
+	\vspace{0.7em}
+	\hrule
+	\vspace{1em}
+	\Large Vithuson VAITHILINGAM - William CHEYMOL \\
+	\vspace{0.5em}
+	\Huge • Projet encadré par Vincent Torri •\\
+	
+	\vspace{8em}	
+	
+	\begin{figure}[h!]
+    \centering
+     \includegraphics[width=0.7\textwidth]{Logo_ensiie.png}
+    \label{fig:logo_ensiie}
+	\end{figure}
+	
+	
+\end{center}
+\vspace*{\stretch{1}}
+
+% Passer à une nouvelle page après le titre
+\newpage
+
+% Insertion de la table des matières
+\tableofcontents
+
+% Passer à une nouvelle page après la table des matières
+\newpage
+
+\section{Introduction}
+
+Dans ce projet, nous nous intéressons à la résolution numérique de \textbf{l’équation de Black--Scholes} associée aux options européennes de type \textbf{Call} et \textbf{Put}.
+
+L’objectif principal est de calculer une approximation du prix de l’option à l’instant initial, notée \(C(0,S)\), à l’aide de deux méthodes différentes. Deux formulations de l’équation sont étudiées :
+\begin{itemize}
+    \item La \textbf{forme complète} de l’équation de Black--Scholes, résolue directement sur la grille $(t, S)$.
+    \item Une \textbf{forme réduite}, obtenue par changement de variables, qui ramène le problème à l'équation de la chaleur classique.
+\end{itemize}
+
+
+
+Le rapport s'organise de la manière suivante :
+\begin{enumerate}
+    \item Nous présenterons d'abord le modèle mathématique, les conditions aux limites et les transformations nécessaires pour obtenir l'équation .
+    \item Nous détaillerons ensuite l'implémentation informatique, en justifiant nos choix d'architecture (classes \texttt{EDP}, \texttt{Payoff}) et l'utilisation de la bibliothèque SDL2 pour l'interface graphique.
+    \item Enfin, une analyse des résultats permettra de comparer les deux méthodes numériques (Crank--Nicolson vs Différences Finies Implicites) et de visualiser l'erreur d'approximation.
+\end{enumerate}
+
+% Passer à une nouvelle page après l'introduction
+\newpage
+
+\section{Le modèle et l'équation de Black--Scholes}
+
+Le \textbf{modèle de Black--Scholes} vise à déterminer le prix théorique d’une option européenne en fonction du temps et du prix du sous-jacent.
+
+
+\subsection{Équation de Black--Scholes}
+
+L'équation de Black-Scholes est initialement présentée sous la forme suivante :
+\begin{equation}
+    \label{eq:EDP_complete}
+    \frac{\partial C}{\partial t} + rS\frac{\partial C}{\partial S} + \frac{1}{2}\sigma^2S^2\frac{\partial^2 C}{\partial S^2} - rC = 0, \quad \forall (t, S) \in [0, T]\times[0, L]
+\end{equation}
+Elle est qualifiée de \textbf{complète}.
+
+Après changement de variable sur $C$, nous pouvons  approximer  l'EDP complète par une EDP dite \textbf{réduite} :
+\begin{equation}
+    \label{eq:EDP_reduite}
+    \frac{\partial \widetilde{C}}{\partial \widetilde{t}} = \mu \frac{\partial^2 \widetilde{C}}{\partial \widetilde{S}^2}, \quad \forall (\widetilde{t}, \widetilde{S}) \in [0, T]\times[0, L]
+\end{equation}
+
+La solution de l'EDP réduite est alors $\widetilde{C}$, approximation de $C$ et $\mu \in \mathbb{R}$.
+
+
+\subsection{Condition terminale et payoff}
+
+L’\textbf{équation de Black--Scholes} est résolue à rebours dans le temps, à partir de la date d’échéance $T$. À cette date, la valeur de l’option est entièrement déterminée par son \textbf{payoff}.
+
+Pour une option européenne de type \textit{call}, le payoff est donné par :
+\vspace{1em}
+\[
+C(T,S) = \max(S-K,0),
+\]
+\vspace{1em}
+tandis que pour une option européenne de type \textit{put} :
+\vspace{1em}
+\[
+C(T,S) = \max(K-S,0),
+\]
+\vspace{1em}
+où $K$ désigne le prix d’exercice de l’option \textit{(appelé "strike")}.
+
+\noindent Ces fonctions définissent la condition terminale de l’équation aux dérivées partielles.
+
+\subsection{Conditions aux bords}
+
+Afin de résoudre numériquement l’\textbf{équation de Black--Scholes}, le domaine spatial est restreint à un intervalle $[0,L]$, où $L$ est choisi suffisamment grand pour approximer le comportement asymptotique de la solution.
+
+Les conditions aux bords imposées par le sujet sont les suivantes pour tout $t \in [0, T]$ :
+\begin{itemize}
+    \item \textbf{Pour un \textit{call}} :
+    \begin{itemize}
+        \item En $S=0$ : $C(t,0) = 0$
+        \item En $S=L$ : $C(t,L) = K e^{-r(t-T)}$
+    \end{itemize}
+    
+    \item \textbf{Pour un \textit{put}} :
+    \begin{itemize}
+        \item En $S=0$ : $C(t,0) = K e^{-r(T-t)}$
+        \item En $S=L$ : $C(t,L) = 0$
+    \end{itemize}
+\end{itemize}
+
+
+
+% Passer à une nouvelle page
+\newpage
+
+\section{Résolution de la forme complète}
+Dans cette section, nous nous intéressons à la résolution numérique de l’\textbf{équation de Black--Scholes} dans sa forme complète. 
+
+Nous adoptons une approche par différences finies, consistant à discrétiser le temps et l’espace afin de transformer l’équation continue en un système d’équations algébriques.
+
+Cette méthode permet d’approcher la solution de l’équation en un ensemble discret de points, tout en tenant compte des conditions terminales et des conditions aux bords définies précédemment.
+
+Parmi les schémas numériques classiques utilisés pour la résolution des équations paraboliques, le \textbf{schéma de Crank--Nicolson} présente un bon compromis entre stabilité et précision. Il s’agit d’un schéma implicite d’ordre deux en temps, qui conduit à la résolution, à chaque pas de temps, d’un système linéaire tridiagonal. Ce système est résolu efficacement à l’aide de l’\textbf{algorithme de Thomas}, particulièrement adapté à ce type de matrices.
+
+\subsection{Méthode de Crank Nicolson}
+
+On considère l'EDP de Black--Scholes sur $[0,T]\times[0,L]$ :
+\[
+\frac{\partial C}{\partial t}
++ rS \frac{\partial C}{\partial S}
++ \frac12 \sigma^2 S^2 \frac{\partial^2 C}{\partial S^2}
+= rC.
+\]
+
+\paragraph{Grille.}
+On discrétise $[0,T]$ en $M$ intervalles et $[0,L]$ en $N$ intervalles :
+\[
+\Delta t = \frac{T}{M},\qquad \Delta S = \frac{L}{N},
+\]
+\[
+t_n = n\Delta t\ (n=0,\dots,M),\qquad S_i = i\Delta S\ (i=0,\dots,N).
+\]
+La condition est \emph{terminale} : on connaît $C^M_i = C(T,S_i)$ et l'on remonte vers $n=0$.
+De fait, on aura bien $C(0, s),  \forall s \in [0,L]$.
+
+\paragraph{Différences finies (points intérieurs).}
+Pour $i=1,\dots,N-1$, on utilise les approximations centrées :
+\[
+\frac{\partial C}{\partial S}(t,S_i)\approx \frac{C_{i+1}-C_{i-1}}{2\Delta S},
+\qquad
+\frac{\partial^2 C}{\partial S^2}(t,S_i)\approx \frac{C_{i+1}-2C_i+C_{i-1}}{\Delta S^2}.
+\]
+On note $C_i^n \approx C(t_n,S_i)$.
+
+\paragraph{Schéma de Crank--Nicolson.}
+Le schéma de Crank--Nicolson, s'écrit donc ici :
+\[
+\frac{C_i^{n+1}-C_i^{n}}{\Delta t}
+=
+\frac12\Big( \mathcal{L}(C^{n+1})_i + \mathcal{L}(C^{n})_i \Big),
+\]
+où l'opérateur spatial $\mathcal{L}$ vaut :
+\[
+\mathcal{L}(C)_i
+=
+-rS_i \frac{C_{i+1}-C_{i-1}}{2\Delta S}
+-\frac12\sigma^2 S_i^2 \frac{C_{i+1}-2C_i+C_{i-1}}{\Delta S^2}
++ r C_i.
+\]
+
+On notera la présence de deux parties utilisant l'opérateur spatial $\mathcal{L}$ :
+\begin{itemize}
+    \item la première, $\mathcal{L}(C^{n+1})_i$, correspondant à la partie \textit{"Euler implicite"} du schéma ;
+    \item la seconde, $\mathcal{L}(C^{n})_i$, correspondant à la partie \textit{"Euler explicite"}
+    du schéma.
+\end{itemize}
+
+\paragraph{Coefficients tridiagonaux.}
+On définit, pour $i=1,\dots,N-1$ :
+\[
+\mathcal{A}_i = \frac14\Delta t\left(\frac{\sigma^2 S_i^2}{\Delta S^2}-\frac{rS_i}{\Delta S}\right),\quad
+\mathcal{B}_i = -\frac12\Delta t\left(\frac{\sigma^2 S_i^2}{\Delta S^2}+r\right),\quad
+\mathcal{C}_i = \frac14\Delta t\left(\frac{\sigma^2 S_i^2}{\Delta S^2}+\frac{rS_i}{\Delta S}\right).
+\]
+
+\noindent Alors le schéma s'écrit, après réorganisation des termes, pour $i=1,\dots,N-1$ :
+\[
+-(\mathcal{A}_i)C_{i-1}^{n} + (1-\mathcal{B}_i)C_i^{n} -(\mathcal{C}_i)C_{i+1}^{n}
+=
+(\mathcal{A}_i)C_{i-1}^{n+1} + (1+\mathcal{B}_i)C_i^{n+1} + (\mathcal{C}_i)C_{i+1}^{n+1}.
+\]
+
+\paragraph{Écriture matricielle.}
+En posant le vecteur des inconnues intérieures
+\[
+U^n = \big(C_1^n,\dots,C_{N-1}^n\big)^\top,
+\]
+on obtient un système tridiagonal :
+\[
+\mathbf{L}\,U^{n} = \mathbf{R}\,U^{n+1} + b^{n},
+\]
+où $\mathbf{L}$ et $\mathbf{R}$ sont tridiagonales définies par :
+\[
+\mathbf{L}_{i,i-1}=-\mathcal{A}_i,\quad \mathbf{L}_{i,i}=1-\mathcal{B}_i,\quad \mathbf{L}_{i,i+1}=-\mathcal{C}_i,
+\]
+\[
+\mathbf{R}_{i,i-1}=\mathcal{A}_i,\quad \mathbf{R}_{i,i}=1+\mathcal{B}_i,\quad \mathbf{R}_{i,i+1}=\mathcal{C}_i,
+\]
+(en indices internes $i=1,\dots,N-1$).
+
+\paragraph{Prise en compte des bords.}
+Les conditions aux bords donnent $C_0^n=C(t_n,0)$ et $C_N^n=C(t_n,L)$.
+Elles apparaissent dans le second membre $b^n$ uniquement pour $i=1$ et $i=N-1$ :
+\[
+b_1^n = \mathcal{A}_1 C_0^{n+1} + \mathcal{A}_1 C_0^{n},
+\qquad
+b_{N-1}^n = \mathcal{C}_{N-1} C_N^{n+1} + \mathcal{C}_{N-1} C_N^{n}.
+\]
+Tous les autres composants de $b^n$ sont nuls.
+
+\paragraph{Résolution (Thomas).}
+$\mathbf{L}$ étant tridiagonale, on résout à chaque pas de temps le système
+$\mathbf{L}U^{n}=D_n$, où $D_n=RU^{n+1} + b^{n}$ supposés connus, avec l'\textbf{algorithme de Thomas} présenté ci-dessous en fournissant
+les trois diagonales (inférieure, principale, supérieure) et le membre de droite $D_n$.
+
+\subsection{Méthode de Thomas}
+
+À chaque pas de temps, on doit résoudre un système linéaire tridiagonal
+\[
+\mathbf{L} U = D,
+\]
+où $\mathbf{L}\in\mathbb{R}^{n\times n}$ est de la forme
+\[
+\mathbf{L} =
+\begin{pmatrix}
+b_0 & c_0 &        &        & 0 \\
+a_1 & b_1 & c_1    &        &   \\
+    & \ddots & \ddots & \ddots &   \\
+    &        & a_{n-2} & b_{n-2} & c_{n-2} \\
+0   &        &        & a_{n-1} & b_{n-1}
+\end{pmatrix},
+\]
+et
+\[
+U = (U_0,\dots,U_{n-1})^\top,
+\qquad
+D = (D_0,\dots,D_{n-1})^\top.
+\]
+
+\paragraph{Interprétation LU.}
+La \textbf{méthode de Thomas} correspond à une factorisation
+\[
+\mathbf{L} = \mathbf{L}_{\mathrm{inf}}\,\mathbf{U},
+\]
+où
+\[
+\mathbf{L}_{\mathrm{inf}} =
+\begin{pmatrix}
+1      &        &        & 0 \\
+\ell_1 & 1      &        &   \\
+       & \ddots & \ddots &   \\
+0      &        & \ell_{n-1} & 1
+\end{pmatrix},
+\qquad
+\mathbf{U} =
+\begin{pmatrix}
+\tilde b_0 & c_0 &        & 0 \\
+           & \tilde b_1 & c_1    &   \\
+           &           & \ddots & \ddots \\
+0          &           &        & \tilde b_{n-1}
+\end{pmatrix}.
+\]
+
+Les coefficients sont définis récursivement par
+\[
+\tilde b_0 = b_0,
+\qquad
+\ell_i = \frac{a_i}{\tilde b_{i-1}},
+\qquad
+\tilde b_i = b_i - \ell_i c_{i-1},
+\quad i=1,\dots,n-1.
+\]
+
+\paragraph{Étape 1 :}
+On introduit les seconds membres modifiés :
+\[
+\tilde D_0 = \frac{D_0}{\tilde b_0},
+\qquad
+\tilde D_i = \frac{D_i - a_i \tilde D_{i-1}}{\tilde b_i},
+\quad i=1,\dots,n-1.
+\]
+
+\paragraph{Étape 2 :}
+La solution est obtenue par
+\[
+U_{n-1} = \tilde D_{n-1},
+\]
+et pour $i=n-2,\dots,0$ :
+\[
+U_i = \tilde D_i - \frac{c_i}{\tilde b_i} U_{i+1}.
+\]
+
+Ainsi, le \textbf{schéma de Crank--Nicolson} et la \textbf{méthode de Thomas} permettent de résoudre efficacement mathématiquement parlant la forme complète de l'\textbf{équation de Black-Scholes}.
+
+% Passer à une nouvelle page
+\newpage
+
+\section{Résolution de la forme réduite}
+
+En partant de l’\textbf{équation de Black--Scholes}, on effectue une suite de changements de variables classiques .
+
+On obtient alors une \textbf{équation de diffusion } pour une nouvelle inconnue $\tilde C$ :
+\vspace{1em}
+\begin{equation}
+\frac{\partial \tilde C}{\partial \tilde t}
+=
+\mu\,\frac{\partial^2 \tilde C}{\partial \tilde s^2},
+\label{eq:heat}
+\end{equation}
+\vspace{1em}
+où $(\tilde t,\tilde s)$ désignent les variables transformées et $\mu>0$ est une constante.\\
+Dans la suite de cette section, nous allons donc résoudre par la méthode des différences finies cette nouvelle équation. \\
+Les résultats seront exploités dans la section suivante.
+
+
+
+\subsection{Passage à l'équation réduite}
+
+\subsubsection{Étape 1 : Réécriture sous forme d'opérateurs}
+L'\textbf{équation de Black-Scholes} est donnée par :
+\begin{equation}
+    \frac{\partial C}{\partial t} + rS\frac{\partial C}{\partial S} + \frac{1}{2}\sigma^2S^2\frac{\partial^2 C}{\partial S^2} - rC = 0
+    \label{eq:bs_base}
+\end{equation}
+
+Nous introduisons l'opérateur différentiel $\theta = S\frac{\partial}{\partial S}$. Calculons son carré appliqué à $C$ :
+\[
+    \theta^2 C = \left(S\frac{\partial}{\partial S}\right)\left(S\frac{\partial C}{\partial S}\right) = S\left( \frac{\partial S}{\partial S}\frac{\partial C}{\partial S} + S\frac{\partial^2 C}{\partial S^2} \right) = S\frac{\partial C}{\partial S} + S^2\frac{\partial^2 C}{\partial S^2}
+\]
+D'où l'on tire la relation :
+\[
+    S^2\frac{\partial^2 C}{\partial S^2} = \theta^2 C - \theta C
+\]
+En injectant cette expression dans \eqref{eq:bs_base}, l'équation devient :
+\begin{equation}
+    \frac{\partial C}{\partial t} + \frac{1}{2}\sigma^2 \left(S\frac{\partial}{\partial S}\right)^2 C + \left(r - \frac{1}{2}\sigma^2\right) S\frac{\partial C}{\partial S} - rC = 0
+    \label{eq:bs_operator}
+\end{equation}
+
+\subsubsection{Étape 2 : Changement de variables }
+Posons le changement de variables $\psi : (t, S) \to (\tau, y)$ défini par :
+\[
+    S = e^y \quad \text{et} \quad t = T - \tau
+\]
+Les opérateurs de dérivation deviennent :
+\[
+    \frac{\partial}{\partial t} = -\frac{\partial}{\partial \tau} \quad \text{et} \quad S\frac{\partial}{\partial S} = \frac{\partial}{\partial y}
+\]
+L'équation \eqref{eq:bs_operator} se transforme alors en une EDP à coefficients constants :
+\begin{equation}
+    -\frac{\partial C}{\partial \tau} + \frac{1}{2}\sigma^2 \frac{\partial^2 C}{\partial y^2} + \left(r - \frac{1}{2}\sigma^2\right) \frac{\partial C}{\partial y} - rC = 0
+\end{equation}
+
+\subsubsection{Étape 3 : Changement de fonction }
+Pour éliminer le terme $-rC$, posons $\tilde{C}(\tau, y) = e^{r\tau}C(\tau, y)$.
+On a alors $C = e^{-r\tau}\tilde{C}$, ce qui donne :
+\[
+    \frac{\partial C}{\partial \tau} = e^{-r\tau}\left(\frac{\partial \tilde{C}}{\partial \tau} - r\tilde{C}\right)
+\]
+En remplaçant dans l'équation et en simplifiant par $e^{-r\tau}$, on obtient :
+\[
+    -\left(\frac{\partial \tilde{C}}{\partial \tau} - r\tilde{C}\right) + \frac{1}{2}\sigma^2 \frac{\partial^2 \tilde{C}}{\partial y^2} + \left(r - \frac{1}{2}\sigma^2\right) \frac{\partial \tilde{C}}{\partial y} - r\tilde{C} = 0
+\]
+Les termes en $r\tilde{C}$ s'annulent, menant à :
+\begin{equation}
+    \frac{\partial \tilde{C}}{\partial \tau} = \frac{1}{2}\sigma^2 \frac{\partial^2 \tilde{C}}{\partial y^2} + \left(r - \frac{1}{2}\sigma^2\right) \frac{\partial \tilde{C}}{\partial y}
+\end{equation}
+
+\subsubsection{Étape 4 : Equation de diffusion}
+Pour éliminer le terme de dérivée première $\frac{\partial \tilde{C}}{\partial y}$ (convection), nous effectuons un changement de repère mobile :
+\[
+    \tilde{S} = y + \left(r - \frac{1}{2}\sigma^2\right)\tau \quad \text{et} \quad \tilde{t} = \tau
+\]
+D'après la règle de la chaîne, les opérateurs deviennent :
+\[
+    \frac{\partial}{\partial y} = \frac{\partial}{\partial \tilde{S}}, \quad \frac{\partial^2}{\partial y^2} = \frac{\partial^2}{\partial \tilde{S}^2}
+\]
+\[
+    \frac{\partial}{\partial \tau} = \frac{\partial}{\partial \tilde{t}} + \left(r - \frac{1}{2}\sigma^2\right)\frac{\partial}{\partial \tilde{S}}
+\]
+L'équation devient :
+\[
+    \frac{\partial \tilde{C}}{\partial \tilde{t}} + \left(r - \frac{1}{2}\sigma^2\right)\frac{\partial \tilde{C}}{\partial \tilde{S}} = \frac{1}{2}\sigma^2 \frac{\partial^2 \tilde{C}}{\partial \tilde{S}^2} + \left(r - \frac{1}{2}\sigma^2\right) \frac{\partial \tilde{C}}{\partial \tilde{S}}
+\]
+Après simplification des termes identiques de chaque côté, nous aboutissons à l'EDP réduite finale :
+\begin{equation}
+    \frac{\partial \tilde{C}}{\partial \tilde{t}} = \frac{1}{2}\sigma^2 \frac{\partial^2 \tilde{C}}{\partial \tilde{S}^2}
+    \label{eq:edp_finale}
+\end{equation}
+
+\subsubsection{Conclusion}
+Par identification avec la forme générique proposée dans l'énoncé $\frac{\partial \tilde{C}}{\partial \tilde{t}} = \mu \frac{\partial^2 \tilde{C}}{\partial \tilde{S}^2}$, nous déterminons la valeur du coefficient $\mu$ :
+\[
+    \boxed{\mu = \frac{1}{2}\sigma^2}
+\]
+
+\subsection{Schéma aux différences finies}
+
+Nous procédons à la discrétisation du domaine transformé $\mathcal{D} = [0, T] \times [0, L]$.
+Nous définissons les pas de discrétisation par $\Delta \tilde{t} = \frac{T}{M}$ et $\Delta \tilde{s} = \frac{L}{N}$.
+
+On note $\tilde{C}_i^n$ l'approximation numérique de $\tilde{C}(\tilde{t}_n, \tilde{s}_i)$.
+
+Pour résoudre l'équation réduite, nous utilisons un schéma aux différences finies \textit{implicite} (inconditionnellement stable). Au point $(\tilde{t}_n, \tilde{s}_i)$, nous approximons les dérivées partielles comme suit :
+
+\begin{itemize}
+    \item Dérivée temporelle (ordre 1) :
+    \[ \frac{\partial \tilde{C}}{\partial \tilde{t}} \simeq \frac{\tilde{C}_i^{n+1} - \tilde{C}_i^n}{\Delta \tilde{t}} \]
+    \item Dérivée spatiale seconde (centrée, ordre 2) :
+    \[ \frac{\partial^2 \tilde{C}}{\partial \tilde{s}^2} \simeq \frac{\tilde{C}_{i+1}^{n+1} - 2\tilde{C}_i^{n+1} + \tilde{C}_{i-1}^{n+1}}{(\Delta \tilde{s})^2} \]
+\end{itemize}
+
+En injectant ces approximations dans l'EDP réduite (avec $\mu=1/2\sigma^2$ ), on obtient la relation suivante pour tout $(n, i) \in \{0, \dots, M-1\} \times \{1, \dots, N-1\}$ :
+
+\[
+    \frac{\tilde{C}_i^{n+1} - \tilde{C}_i^n}{\Delta \tilde{t}} - \mu \frac{\tilde{C}_{i+1}^{n+1} - 2\tilde{C}_i^{n+1} + \tilde{C}_{i-1}^{n+1}}{(\Delta \tilde{s})^2} = 0
+\]
+
+En isolant le terme au temps présent $\tilde{C}_i^n$ à droite, on a :
+\[
+    \tilde{C}_i^{n+1} - \frac{\mu \Delta \tilde{t}}{(\Delta \tilde{s})^2} \left( \tilde{C}_{i+1}^{n+1} - 2\tilde{C}_i^{n+1} + \tilde{C}_{i-1}^{n+1} \right) = \tilde{C}_i^n
+\]
+
+Pour simplifier l'écriture, posons le coefficient $\alpha = \frac{\mu \Delta \tilde{t}}{(\Delta \tilde{s})^2}$. L'équation devient :
+\[
+    \tilde{C}_i^{n+1} \left( 1 + 2\alpha \right) - \alpha \tilde{C}_{i+1}^{n+1} - \alpha \tilde{C}_{i-1}^{n+1} = \tilde{C}_i^n
+\]
+
+Soit, sous forme canonique :
+\begin{equation}
+    -\alpha \tilde{C}_{i-1}^{n+1} + (1 + 2\alpha) \tilde{C}_i^{n+1} - \alpha \tilde{C}_{i+1}^{n+1} = \tilde{C}_i^n
+    \label{eq:schema_implicite}
+\end{equation}
+
+
+
+
+\subsection{Système matriciel et Algorithme de Thomas}
+Le système ci-dessus peut s'écrire sous la forme matricielle $A U^{n+1} = U^n + \text{Bords}$. Contrairement à la méthode complète où la matrice dépendait de $S$, ici la matrice $A$ est \textbf{constante} (indépendante de $i$ et $n$), mais reste tridiagonale :
+\[
+A = 
+\begin{pmatrix}
+1+2\lambda & -\lambda & 0 & \cdots \\
+-\lambda & 1+2\lambda & -\lambda & 0 \\
+\vdots & \ddots & \ddots & \ddots \\
+0 & \cdots & -\lambda & 1+2\lambda
+\end{pmatrix}
+\]
+Nous utilisons l'\textbf{algorithme de Thomas} (identique à celui présenté en section 3) pour inverser cette matrice à chaque pas de temps. Les vecteurs diagonaux passés au solveur sont constants :
+\begin{itemize}
+    \item Diagonale inférieure ($a$) : $-\lambda$
+    \item Diagonale principale ($b$) : $1 + 2\lambda$
+    \item Diagonale supérieure ($c$) : $-\lambda$
+\end{itemize}
+
+\section{Implémentation de la solution}
+
+L'implémentation a été réalisée en C++ standard , en privilégiant une approche orientée objet pour garantir la modularité et l'extensibilité du code. Nous avons structuré le projet autour de plusieurs classes interagissant entre elles, comme illustré par le diagramme de classes en annexe.
+
+\subsection{Architecture et Structures de Données}
+
+Contrairement à une approche procédurale utilisant des tableaux statiques, nous avons choisi d'encapsuler les données et les comportements dans des classes dédiées.
+
+\subsubsection*{La classe \texttt{EDP}}
+Elle stocke l'ensemble des paramètres financiers et numériques de la simulation :
+\begin{itemize}
+    \item \textbf{Paramètres du modèle :} Maturité $T$, taux $r$, volatilité $\sigma$ et borne $L$.
+    \item \textbf{Paramètres numériques :} Nombre de pas de temps $M$ et d'espace $N$.
+    \item \textbf{Grilles :} Les vecteurs \texttt{std::vector<double>} $S\_$ (prix de l'actif) et $C\_$ (valeur de l'option).
+\end{itemize}
+Elle gère également l'application des conditions aux bords (méthode \texttt{applyBoundary}) et l'initialisation de la condition terminale (\texttt{initTerminal}) ainsi que la mise à jour des grilles.
+
+\subsubsection*{Gestion des Payoffs (\texttt{Payoff})}
+Afin de traiter génériquement les options \textit{Call} et \textit{Put}, nous avons utilisé le polymorphisme. La classe abstraite \texttt{Payoff} définit une méthode virtuelle pure \texttt{operator()}, implémentée concrètement dans les classes filles \texttt{Call} et \texttt{Put}. Cela permet à la classe \texttt{EDP} de calculer la valeur terminale sans connaître le type exact de l'option manipulée.
+
+\subsubsection*{Les Solveurs (\texttt{ResolutionFull} et \texttt{ReducedSolver})}
+\noindent Nous avons séparé la logique de résolution mathématique de la définition du problème :
+\begin{itemize}
+    \item \textbf{\texttt{ResolutionFull} :} Cette classe prend en charge la résolution de l'EDP complète (Black-Scholes direct). Elle travaille par composition avec un objet \texttt{EDP\&} pour modifier sa grille de solution pas à pas.
+    \item \textbf{\texttt{ReducedSolver} :} Cette classe utilise une instance de \texttt{EDP} afin de résoudre l’équation de Black--Scholes par changement de variable (équation de la chaleur). Elle gère en interne les transformations mathématiques nécessaires, notamment le calcul des coefficients $\alpha$, $\beta$ ainsi que l’interpolation finale vers la grille originale.
+\end{itemize}
+
+\subsubsection*{Algèbre Linéaire (\texttt{ThomasAlgo})}
+Plutôt que d'utiliser une bibliothèque lourde pour résoudre les systèmes tridiagonaux, nous avons implémenté l'algorithme de Thomas dans une classe utilitaire statique. Elle fournit une méthode \texttt{solve} optimisée en $\mathcal{O}(N)$ qui prend en entrée les trois diagonales et le second membre.
+
+\subsection{Algorithme Principal}
+
+Le cœur de la résolution numérique, situé dans les méthodes \texttt{solve()} de nos solveurs, suit une structure séquentielle rigoureuse :
+
+\begin{enumerate}
+    \item \textbf{Initialisation :} Construction de la grille spatiale $S$ et calcul de la condition terminale $C(T, S)$ via le Payoff.
+    \item \textbf{Boucle Temporelle :} On itère de $t=T$ à $t=0$ . À chaque pas de temps $m$ :
+    \begin{itemize}
+        \item Calcul des coefficients des matrices tridiagonales (qui dépendent de $S$ pour l'EDP complète).
+        \item Construction du vecteur second membre (prenant en compte la solution au pas précédent et les conditions aux bords).
+        \item Résolution du système linéaire $AX = B$ via \texttt{ThomasAlgo::solve}.
+        \item Mise à jour de la grille de solution courante.
+    \end{itemize}
+    \item \textbf{Post-traitement :} Pour le solveur réduit, une étape supplémentaire de transformation inverse et d'interpolation linéaire est effectuée pour ramener la solution sur la grille financière originale.
+\end{enumerate}
+
+\subsection{Gestion de l'Interface Graphique (SDL2)}
+
+L'affichage des résultats repose sur la bibliothèque SDL2. Pour pallier la complexité de l'API C native, nous avons développé une surcouche C++ moderne respectant l'idiome RAII  et les principes d'encapsulation.
+
+\subsubsection*{Encapsulation RAII et Gestion des Ressources}
+\begin{itemize}
+    \item \textbf{La classe \texttt{Window}} encapsule une fenêtre unique et son moteur de rendu (\texttt{SDL\_Renderer}). Son destructeur assure la libération automatique des ressources SDL, évitant ainsi les fuites de mémoire.
+    \item \textbf{La classe \texttt{Sdl}} gère l'initialisation globale de la bibliothèque et possède les fenêtres via des pointeurs intelligents . Cette approche garantit une gestion propre du cycle de vie des objets graphiques : la fermeture de l'application entraîne la destruction automatique des fenêtres.
+\end{itemize}
+
+\subsubsection*{Traitement des Données et Rendu}
+\begin{itemize}
+    \item \textbf{Structure \texttt{Curve} :} Les résultats des calculs  sont encapsulés dans une structure \texttt{Curve} qui associe les données mathématiques à des attributs graphiques (couleur RVB). Cela permet de stocker plusieurs courbes en mémoire avant le rendu.
+    \item \textbf{Mise à l'échelle automatique (Auto-scaling) :} La méthode \texttt{get\_min\_max} parcourt l'ensemble des courbes enregistrées pour adapter dynamiquement l'échelle des axes. Cela permet de superposer lisiblement des courbes d'ordres de grandeur différents (\textit{ex:} prix vs erreur) sans réglage manuel.
+    \item \textbf{Transformation et Tracé :} Une méthode interne convertit les coordonnées mathématiques $(S, Price)$ en coordonnées écran (pixels), en gérant l'inversion de l'axe Y propre à l'informatique. Le tracé final s'effectue par interpolation linéaire, reliant les points transformés segment par segment (via \texttt{SDL\_RenderDrawLine}).
+\end{itemize}
+
+\subsubsection*{Boucle d'Événements}
+Enfin, l'interaction utilisateur est gérée par la méthode \texttt{wait\_for\_close}. Celle-ci implémente une boucle d'événements bloquante qui maintient la fenêtre active et écoute les signaux du système , empêchant le programme de se terminer immédiatement après le calcul.
+% Passer à une nouvelle page
+\newpage
+\section{Analyse des résultats}
+
+Dans cette section, nous présentons les résultats obtenus à l'aide de nos implémentations
+des schémas de l'\textbf{équation complète et réduite de Black-Scholes}.
+Ces derniers peuvent être retrouvés avec la simple exécution de notre programme.
+
+\subsection{Option Put}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.45\textwidth]{Put.png}
+\includegraphics[width=0.45\textwidth]{Put_error.png}
+\caption{Prix du \textit{Put} $C(0,s), s\in[0,L]$ et calcul de l'erreur absolue entre les deux résolutions}
+\label{fig:put}
+\end{figure}
+
+Le premier graphique présente la résolution numérique du prix de l’option \textit{Put}
+obtenue à l’aide de l’\textbf{équation de Black--Scholes} complète (en bleu) et de l’équation réduite
+(en rouge) pour notre première option.
+Dans ce cas particulier, les deux courbes sont quasiment confondues, ce qui explique que
+seule la courbe rouge soit visuellement perceptible.
+
+Le second graphique représente l’erreur absolue entre les deux solutions numériques.
+Bien que cette erreur puisse sembler relativement importante à première vue,
+elle reste en réalité très faible lorsqu’elle est replacée à l’échelle de l’axe des ordonnées.
+
+Cette observation est confirmée par le tableau récapitulatif des statistiques d’erreur
+présenté ci-dessous. On constate que les valeurs minimale, maximale, moyenne ainsi que
+l’écart-type de l’erreur restent extrêmement faibles, ce qui valide la cohérence et la précision
+des deux méthodes de résolution.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{c|c|c|c|c}
+Put & Min & Max & Moyenne & Écart-type \\
+\hline
+Erreur & 0 & 0.028 & 0.003 & 0.006 \\
+\end{tabular}
+\caption{Statistiques de l'erreur absolue entre l'équation complète et réduite pour le \textit{Put}}
+\label{tab:erreurs}
+\end{table}
+
+% Commencer une nouvelle page
+\newpage
+
+\subsection{Option Call}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.45\textwidth]{Call.png}
+\includegraphics[width=0.45\textwidth]{Call_error.png}
+\caption{Prix du Call $C(0,s), s\in[0,L]$ et calcul de l'erreur absolue entre les deux résolutions}
+\label{fig:call}
+\end{figure}
+
+Le premier graphique présente la résolution numérique du prix de l’option \textit{Call},
+obtenue à l’aide de la résolution directe de l’\textbf{équation de Black--Scholes} complète (en bleu)
+et de la méthode basée sur l’équation réduite issue d’un changement de variable (en rouge).
+
+On observe que les deux solutions coïncident très bien sur la majeure partie du domaine spatial.
+Toutefois, une légère différence apparaît lorsque le prix du sous-jacent devient élevé.
+Ce comportement s’explique par la condition aux limites propre à l’option \textit{Call} :
+lorsque le prix du sous-jacent tend vers des valeurs élevées, la solution théorique est
+progressivement ramenée vers un comportement asymptotique imposé par la condition au bord.
+
+Dans le cas de la résolution par équation réduite, cette condition aux limites est réintroduite
+lors du retour aux variables originales, via une étape d’interpolation depuis une grille
+logarithmique vers la grille linéaire du prix du sous-jacent.
+Cette interpolation induit un léger retard dans l’assimilation de la solution à la condition
+aux limites, ce qui explique l’écart observé entre les deux courbes dans cette zone.
+
+Le second graphique représente l’erreur absolue entre les deux solutions numériques.
+Cette erreur demeure toutefois faible relativement à l’échelle du prix de l’option et
+reste localisée principalement dans les régions proches de la borne supérieure du domaine.
+
+Les statistiques d’erreur confirment cette analyse : les valeurs minimale, maximale, moyenne
+ainsi que l’écart-type restent modérées, validant la cohérence des deux méthodes malgré la bonne
+prise en compte des conditions aux limites.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{c|c|c|c|c}
+Call & Min & Max & Moyenne & Écart-type \\
+\hline
+Erreur & 0 & 29.395 & 4.699 & 8.975 \\
+\end{tabular}
+\caption{Statistiques de l'erreur absolue entre l'équation complète et réduite pour le \textit{Call}}
+\label{tab:erreurs}
+\end{table}
+
+\noindent
+
+
+% Passer à une nouvelle page
+\newpage
+\section{Problèmes rencontrés et solutions apportées}
+
+L’un des premiers points de difficulté rencontrés concerne l’interprétation des résultats
+obtenus pour l’option \textit{Call}. Lors des premières simulations, la forme de la courbe
+numérique a pu sembler surprenante, en particulier en raison de son comportement non
+strictement croissant sur l’ensemble du domaine spatial.
+Après analyse, il est apparu que ce comportement était directement lié aux conditions aux
+limites imposées par le \textbf{modèle de Black--Scholes} ainsi qu’à la borne supérieure choisie pour
+le prix du sous-jacent. Une meilleure compréhension du rôle de ces conditions a permis de
+valider la cohérence des résultats obtenus.\\
+
+\noindent Un second ensemble de difficultés a porté sur la conception du programme et la modélisation
+objet du solveur numérique. En particulier, la question du lien entre l’équation aux dérivées
+partielles et les différentes méthodes de résolution (complète ou réduite) s’est posée :
+fallait-il modéliser ces solveurs comme des classes héritées de l’EDP ou comme des classes
+distinctes utilisant une instance d’EDP ?\\
+\noindent 
+L’EDP regroupe les paramètres du modèle ainsi que les grilles numériques, tandis que les
+classes de résolution implémentent les méthodes numériques en s’appuyant sur ces données.
+Cette organisation a permis d’obtenir une structure plus modulaire, plus lisible et plus
+facilement extensible, tout en garantissant la cohérence des résultats numériques.
+
+
+\appendix
+% Passer à une nouvelle page
+\newpage
+\section{Annexes}
+
+\subsection{Sources}
+Les sources et documentations suivantes ont été utilisées afin d’approfondir la compréhension du \textbf{schéma de Crank--Nicolson}, des méthodes de différences finies et de l’\textbf{algorithme de Thomas}.
+
+\begin{itemize}
+
+    \item Documentation sur l’\textbf{équation de Black--Scholes}.  \url{https://en.wikipedia.org/wiki/Black%E2%80%93Scholes_equation}
+
+    \item Documentation sur le \textbf{schéma de Crank--Nicolson} 
+    \url{https://fr.wikipedia.org/wiki/M%C3%A9thode_de_Crank-Nicolson}
+
+    \item Documentation sur l’\textbf{algorithme de Thomas}.  
+    \url{https://en.wikipedia.org/wiki/Tridiagonal_matrix_algorithm}
+
+    \item Documentation sur la SDL2.
+    \url{https://wiki.libsdl.org/SDL2/FrontPage}
+
+    \item Transformation de l'\textbf{équation de Black-Scholes} en équation réduite.
+    \url{https://empslocal.ex.ac.uk/people/staff/NPByott/teaching/FinMaths/2005/black-scholes.pdf#:~:text=%E2%88%82v%20%E2%88%82%CF%84%20%3D%20%E2%88%82%202,%286}
+\end{itemize}
+
+\subsection{Diagramme UML}
+La page suivante présente un \textbf{diagramme UML} décrivant l’architecture générale du projet. Il met en évidence les différentes classes, leurs attributs, leurs méthodes, ainsi que les relations (héritage, association, utilisation) qui structurent le système.
+Il faut également savoir que le fichier \textit{main.c} n'est pas représenté ici puisqu'il ne contient aucune classe, mais il utilise les classes \textit{Sdl}, \textit{ResolutionFull}, \textit{ResolutionReduced}, \textit{EDP} et \textit{Payoff}.
+
+
+
+\begin{landscape}
+\thispagestyle{plain}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Diagramme_UML.png}
+    \caption{Diagramme UML du projet}
+\end{figure}
+\end{landscape}
+
+
+\end{document}
